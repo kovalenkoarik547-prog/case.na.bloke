@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Case na Bloke</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0f1117;color:#eee;font-family:system-ui,sans-serif}
+header{position:sticky;top:0;z-index:2;background:#171a23;padding:10px 16px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+nav{display:flex;gap:6px;overflow-x:auto;margin-top:8px}
+button,select,input{font:inherit;color:#fff;background:#2a2f3f;border:0;border-radius:8px;padding:9px 14px;cursor:pointer}
+button.on,.main{background:#e8a317;color:#111;font-weight:700}button:disabled{opacity:.4}
+main{padding:16px;max-width:900px;margin:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:10px}
+.card{background:#1b1f2b;border-radius:10px;padding:10px;text-align:center;border-bottom:3px solid var(--c,#e8a317);cursor:pointer;font-size:13px}
+.card.sel{outline:2px solid #e8a317}.card img{width:100%;height:85px;object-fit:contain}
+.box{font-size:80px;text-align:center;margin:20px}.shake{animation:s .15s infinite}
+@keyframes s{25%{transform:rotate(-8deg) scale(1.1)}75%{transform:rotate(8deg) scale(1.1)}}
+.roll{overflow:hidden;position:relative;margin:12px 0}.roll:after{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;background:#e8a317}
+.strip{display:flex}.strip .card{flex:0 0 130px;margin-right:6px}
+.wheel{width:210px;height:210px;border-radius:50%;margin:15px auto;position:relative}
+.wheel:after{content:attr(data-p);position:absolute;inset:18px;background:#0f1117;border-radius:50%;display:grid;place-items:center;font-size:24px}
+.arm{position:absolute;inset:0;z-index:1}.arm:after{content:"▼";position:absolute;left:calc(50% - 9px);top:-8px}
+.c{text-align:center}h3{margin:18px 0 8px}
+</style>
+</head>
+<body>
+<header><div class="top"><b>📦 Case na Bloke</b><b id="bal"></b></div><nav id="nav"></nav></header>
+<main id="app"></main>
+<script>
+const T={ru:{cases:"Кейсы",up:"Апгрейд",con:"Контракты",prof:"Профиль",open:"Открыть",sell:"Продать",inv:"Инвентарь",lang:"Язык",cur:"Валюта",auto:"Авто по региону",name:"Ник",mine:"Твой скин",target:"Цель",go:"Крутить",sign:"Подписать контракт",pick:"Выбери от 3 до 10 скинов",win:"Успех!",lose:"Не повезло",empty:"Пусто. Открой кейс",bonus:"Пополнить демо-баланс",demo:"Демо: деньги и скины виртуальные",back:"Назад",chance:"Шансы"},
+uk:{cases:"Кейси",up:"Апгрейд",con:"Контракти",prof:"Профіль",open:"Відкрити",sell:"Продати",inv:"Інвентар",lang:"Мова",cur:"Валюта",auto:"Авто за регіоном",name:"Нік",mine:"Твій скін",target:"Ціль",go:"Крутити",sign:"Підписати контракт",pick:"Обери від 3 до 10 скінів",win:"Успіх!",lose:"Не пощастило",empty:"Порожньо. Відкрий кейс",bonus:"Поповнити демо-баланс",demo:"Демо: гроші та скіни віртуальні",back:"Назад",chance:"Шанси"}};
+const CUR={USD:1,UAH:42,RUB:80,EUR:.86,PLN:3.65,KZT:520,BYN:3};
+// [название, базовая цена в $]
+const S=[["P250 | Sand Dune",.1],["Glock-18 | Candy Apple",.4],["MP9 | Storm",.2],["Nova | Predator",.15],["FAMAS | Colony",.3],["USP-S | Cortex",2],["AK-47 | Slate",4],["M4A4 | Evil Daimyo",3],["AWP | Atheris",5],["Glock-18 | Water Elemental",9],["AK-47 | Redline",18],["USP-S | Kill Confirmed",45],["M4A1-S | Hyper Beast",35],["Desert Eagle | Printstream",55],["AWP | Asiimov",110],["AK-47 | Vulcan",190],["M4A4 | Asiimov",130],["AWP | Hyper Beast",40],["AK-47 | Fire Serpent",900],["M4A4 | Howl",4500],["AWP | Dragon Lore",8000],["★ Karambit | Doppler",1200],["★ Butterfly Knife | Fade",2500],["★ Bayonet | Tiger Tooth",600]].map(([n,p])=>({n,p}));
+const CASES=[["Бомж Блок",.5],["Дворовой",1],["Школа Aim",2],["Неон",5],["Красная Линия",10],["Азимов",25],["Вулкан",50],["Нож или Ноль",100],["Дракон",250],["Король Блока",500]].map(([n,p])=>({n,p}));
+const IMG={};
+let st={bal:100,inv:[],lang:"ru",cur:"auto",name:"Nazar",opened:0,id:1};
+try{Object.assign(st,JSON.parse(localStorage.cnb||"{}"))}catch(e){}
+if(!localStorage.cnb&&navigator.language.startsWith("uk"))st.lang="uk";
+let view="cases",cur=null,sel=[],target=null,busy=false;
+const $=i=>document.getElementById(i),t=k=>T[st.lang][k];
+function region(){const z=Intl.DateTimeFormat().resolvedOptions().timeZone||"";
+ if(/Kyiv|Kiev|Uzhgorod|Zaporozhye/.test(z))return"UAH";if(/Moscow|Samara|Yekaterinburg|Novosibirsk|Omsk|Krasnoyarsk|Vladivostok/.test(z))return"RUB";
+ if(/Warsaw/.test(z))return"PLN";if(/Almaty|Aqtobe|Astana/.test(z))return"KZT";if(/Minsk/.test(z))return"BYN";return z.startsWith("Europe")?"EUR":"USD"}
+const money=v=>{const c=st.cur=="auto"?region():st.cur;return(v*CUR[c]).toLocaleString(st.lang,{maximumFractionDigits:2})+" "+c};
+const save=()=>{try{localStorage.cnb=JSON.stringify(st)}catch(e){}$("bal").textContent=money(st.bal)};
+const color=p=>p<1?"#8a9bb5":p<8?"#4b69ff":p<30?"#8847ff":p<100?"#d32ce6":p<500?"#eb4b4b":"#ffd700";
+const card=(s,a="",x="")=>`<div class="card ${x}" style="--c:${color(s.p)}" ${a}>${IMG[s.n]?`<img src="${IMG[s.n]}" alt="">`:`<div style="font-size:45px;height:85px">🔫</div>`}<div>${s.n}</div><b>${money(s.p)}</b></div>`;
+// Шансы: вес падает с ценой скина; в кейс входят скины в диапазоне его цены
+function pool(c){let l=S.filter(s=>s.p>=c.p*.08&&s.p<=c.p*20);
+ const w=k=>l.map(s=>Math.pow(s.p,-k));
+ // подбираем веса так, чтобы средний выигрыш был около 90% цены кейса
+ let a=-3,b=6;for(let i=0;i<50;i++){const k=(a+b)/2,x=w(k),e=l.reduce((q,s,j)=>q+s.p*x[j],0)/x.reduce((q,v)=>q+v);e>c.p*.9?a=k:b=k}
+ const x=w(a),sum=x.reduce((q,v)=>q+v);return l.map((s,j)=>({s,ch:x[j]/sum}))}
+function roll(p){let r=Math.random();for(const o of p)if((r-=o.ch)<=0)return o.s;return p[p.length-1].s}
+const add=s=>{const i={...s,id:st.id++};st.inv.unshift(i);return i};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+function go(v){if(busy)return;view=v;cur=null;sel=[];target=null;render()}
+function render(){
+ $("nav").innerHTML=[["cases","cases"],["up","up"],["con","con"],["prof","prof"]].map(([v,k])=>`<button class="${view==v?"on":""}" onclick="go('${v}')">${t(k)}</button>`).join("");
+ let h="";
+ if(view=="cases"&&cur===null)h=`<div class="grid">${CASES.map((c,i)=>`<div class="card" onclick="cur=${i};render()"><div style="font-size:60px;filter:hue-rotate(${i*36}deg)">📦</div><div>${c.n}</div><b>${money(c.p)}</b></div>`).join("")}</div>`;
+ else if(view=="cases"){const c=CASES[cur];h=`<button onclick="go('cases')">← ${t("back")}</button><h3 class="c">${c.n}</h3><div id="stage"><div class="box" id="box">📦</div></div><div class="c"><button class="main" id="ob" onclick="openCase()" ${st.bal<c.p?"disabled":""}>${t("open")} · ${money(c.p)}</button></div><h3>${t("chance")}</h3><div class="grid">${pool(c).map(o=>card(o.s).replace(/<\/div>$/,`<br>${(o.ch*100).toFixed(2)}%</div>`)).join("")}</div>`}
+ else if(view=="up"){const m=st.inv.find(i=>i.id==sel[0]),ch=m&&target!==null?Math.min(.8,m.p/S[target].p*.9):0;
+  h=`<div class="wheel" id="wh" data-p="${(ch*100).toFixed(1)}%" style="background:conic-gradient(#e8a317 ${ch*360}deg,#2a2f3f 0)"><div class="arm" id="arm"></div></div><div class="c"><button class="main" id="ub" onclick="upgrade(${ch})" ${ch?"":"disabled"}>${t("go")}</button><p id="msg"></p></div><h3>${t("mine")}</h3>${inv()}<h3>${t("target")}</h3><div class="grid">${S.map((s,i)=>[s,i]).filter(([s])=>!m||s.p>m.p*1.15).sort((a,b)=>a[0].p-b[0].p).map(([s,i])=>card(s,`onclick="if(!busy){target=${i};render()}"`,target===i?"sel":"")).join("")}</div>`}
+ else if(view=="con")h=`<p>${t("pick")} (${sel.length})</p><button class="main" onclick="contract()" ${sel.length<3?"disabled":""}>${t("sign")}</button><div id="msg"></div><h3>${t("inv")}</h3>${inv()}`;
+ else h=`<h3>👤 ${t("prof")}</h3><p>${t("name")}: <input id="nm" maxlength="20" onchange="st.name=this.value;save()"></p><p>${t("lang")}: <select onchange="st.lang=this.value;save();render()"><option value="ru" ${st.lang=="ru"?"selected":""}>Русский</option><option value="uk" ${st.lang=="uk"?"selected":""}>Українська</option></select></p><p>${t("cur")}: <select onchange="st.cur=this.value;save();render()">${["auto",...Object.keys(CUR)].map(c=>`<option value="${c}" ${st.cur==c?"selected":""}>${c=="auto"?t("auto")+" ("+region()+")":c}</option>`).join("")}</select></p><p>${t("open")}: ${st.opened}</p><button onclick="st.bal+=100;save();render()">${t("bonus")}</button><p><small>${t("demo")}</small></p><h3>${t("inv")}</h3>${st.inv.length?`<div class="grid">${st.inv.map(s=>card(s).replace(/<\/div>$/,`<br><button onclick="sell(${s.id})">${t("sell")}</button></div>`)).join("")}</div>`:t("empty")}`;
+ $("app").innerHTML=h;if($("nm"))$("nm").value=st.name;save()}
+const inv=()=>st.inv.length?`<div class="grid">${st.inv.map(s=>card(s,`onclick="pick(${s.id})"`,sel.includes(s.id)?"sel":"")).join("")}</div>`:t("empty");
+function pick(id){if(busy)return;if(view=="up"){sel=[id];target=null}else if(sel.includes(id))sel=sel.filter(i=>i!=id);else if(sel.length<10)sel.push(id);render()}
+function sell(id){const i=st.inv.findIndex(s=>s.id==id);if(i<0)return;st.bal+=st.inv.splice(i,1)[0].p;render()}
+async function openCase(){const c=CASES[cur];if(busy||st.bal<c.p)return;busy=true;$("ob").disabled=true;
+ const p=pool(c),won=roll(p);st.bal-=c.p;st.opened++;const it=add(won);save();
+ $("box").classList.add("shake");await wait(1300);
+ const items=Array.from({length:45},(_,i)=>i==38?won:p[Math.random()*p.length|0].s);
+ $("stage").innerHTML=`<div class="roll" id="rl"><div class="strip" id="sp">${items.map(s=>card(s)).join("")}</div></div>`;
+ const x=38*136+65-$("rl").clientWidth/2+(Math.random()*90-45);
+ $("sp").animate([{transform:"translateX(0)"},{transform:`translateX(${-x}px)`}],{duration:5500,easing:"cubic-bezier(.1,.7,.1,1)",fill:"forwards"});
+ await wait(5800);busy=false;
+ $("stage").innerHTML=`<div style="max-width:220px;margin:auto">${card(it)}</div><p class="c"><button onclick="sell(${it.id})">${t("sell")} · ${money(it.p)}</button></p>`;
+ $("ob").disabled=st.bal<c.p}
+async function upgrade(ch){if(busy)return;const i=st.inv.findIndex(s=>s.id==sel[0]);if(i<0)return;busy=true;$("ub").disabled=true;
+ const r=Math.random(),ok=r<ch,won=S[target];st.inv.splice(i,1);if(ok)add(won);save();
+ $("arm").animate([{transform:"rotate(0)"},{transform:`rotate(${1800+r*360}deg)`}],{duration:5000,easing:"cubic-bezier(.15,.7,.1,1)",fill:"forwards"});
+ await wait(5200);$("msg").textContent=ok?t("win"):t("lose");await wait(1500);busy=false;sel=[];target=null;render()}
+function contract(){if(sel.length<3)return;const sum=st.inv.filter(s=>sel.includes(s.id)).reduce((a,s)=>a+s.p,0);
+ let l=S.filter(s=>s.p>=sum*.25&&s.p<=sum*3);if(!l.length)l=[S.reduce((a,b)=>Math.abs(b.p-sum)<Math.abs(a.p-sum)?b:a)];
+ const w=l.map(s=>1/s.p),q=w.reduce((a,b)=>a+b),won=roll(l.map((s,i)=>({s,ch:w[i]/q})));
+ st.inv=st.inv.filter(s=>!sel.includes(s.id));const it=add(won);sel=[];render();$("msg").innerHTML=`<h3>${t("win")}</h3><div style="max-width:220px">${card(it)}</div>`}
+render();
+// Фото скинов из открытой базы CSGO-API
+fetch("https://raw.githubusercontent.com/ByMykel/CSGO-API/main/public/api/en/skins.json").then(r=>r.json()).then(d=>{
+ for(const s of S){const f=d.find(x=>x.name==s.n);if(f)IMG[s.n]=f.image}if(!busy&&cur===null)render()}).catch(()=>{});
+</script>
+</body>
+</html>
